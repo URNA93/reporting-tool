@@ -151,10 +151,10 @@ test("person, reporting period and state filters remain combinable for a manager
 test("a dated appointment appears in the reporting period containing its due date", async () => {
   const { load } = fixture(managerUser, {
     withAppointments: true,
-    appointmentDueDate: "2026-10-30",
+    appointmentDueDate: "2099-10-30",
   });
 
-  const data = await load({ userId: ownerId, periodStart: "2026-10-07", periodEnd: "2026-11-03", state: "active" });
+  const data = await load({ userId: ownerId, periodStart: "2099-10-07", periodEnd: "2099-11-03", state: "active" });
   assert.deepEqual(data.items.map((item) => item.id), ["own-scheduled"]);
   assert.equal(data.metrics.projectVolumes.BU, 10);
   assert.equal(data.metrics.upcomingMeetings, 1);
@@ -176,11 +176,11 @@ test("manager can filter another user's introductory conversations", async () =>
 
 test("a project keeps its type and appears among upcoming terms after moving to analysis or consulting", async () => {
   const { load } = fixture(managerUser, {
-    projectDueDates: ["2026-10-30", "2026-11-01"],
+    projectDueDates: ["2099-10-30", "2099-11-01"],
     projectStages: ["analysis", "consulting"],
   });
 
-  const data = await load({ userId: ownerId, periodStart: "2026-10-07", periodEnd: "2026-11-03", state: "active" });
+  const data = await load({ userId: ownerId, periodStart: "2099-10-07", periodEnd: "2099-11-03", state: "active" });
   assert.deepEqual(data.items.map((item) => item.id), ["own-a", "own-b"]);
   assert.deepEqual(data.items.map((item) => item.type), ["project", "project"]);
   assert.deepEqual(data.items.map((item) => item.processStage), ["analysis", "consulting"]);

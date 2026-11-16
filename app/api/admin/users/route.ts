@@ -13,7 +13,7 @@ export async function GET() {
   const supabase = await createSupabaseServerClient();
   const { data: users, error } = await supabase
     .from("reporting_profiles")
-    .select("id,email,name,position,role,status,requires_password_setup,created_at,updated_at")
+    .select("id,email,name,position,role,status,requires_password_setup,manager_id,created_at,updated_at")
     .order("name");
   if (error) return Response.json({ error: "Uživatele se nepodařilo načíst." }, { status: 500 });
   const masterUserId = (users ?? []).find((user) => normalizeEmail(user.email) === MASTER_ADMIN_EMAIL)?.id;
@@ -34,7 +34,9 @@ export async function GET() {
   const visibleReports = (reports ?? []).filter((report) => report.user_id !== masterUserId);
   const counts = new Map<string, number>();
   for (const report of visibleReports) counts.set(report.user_id, (counts.get(report.user_id) ?? 0) + 1);
+  const { data: treeEnabled } = await supabase.rpc("reporting_tree_enabled");
   return Response.json({
+    treeEnabled: treeEnabled === true,
     users: visibleUsers.map((user) => ({ ...user, currentPeriodReports: counts.get(user.id) ?? 0 })),
     invitations: invitations ?? [],
     stats: { currentPeriodReports: visibleReports.length, periodStart, periodEnd },

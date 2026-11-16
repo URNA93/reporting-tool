@@ -78,6 +78,13 @@ export const updateUserSchema = z.object({
   status: z.enum(["active", "disabled"]),
 });
 
+export const assignManagerSchema = z.object({
+  userId: z.string().uuid(),
+  managerId: z.string().uuid().nullable(),
+});
+
+export const treeVisibilitySchema = z.object({ enabled: z.boolean() });
+
 export const moveProjectProcessStageSchema = z.object({
   itemId: z.string().uuid(),
   targetStage: z.enum(["project", "analysis", "consulting"]),
