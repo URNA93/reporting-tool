@@ -19,7 +19,7 @@ const phase = z.enum(["new", "contact", "analysis", "offer", "signature", "proce
 
 const reportItemBase = z.object({
     type: z.enum(["project", "analysis", "consulting", "intro"]),
-    personName: z.string().trim().min(1).max(120),
+    personName: z.string().trim().min(1, "Doplň jméno klienta.").max(120),
     description: z.string().trim().max(500).default(""),
     amount: z.number().nonnegative().max(100_000_000).nullable(),
     unit: unit.nullable(),
