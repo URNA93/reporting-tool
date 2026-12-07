@@ -98,3 +98,14 @@ test("filtry přehledu vidí každý, výběr reportéra jen manažer", async ()
   assert.match(dashboard, /<section className="filter-bar" aria-label="Filtry přehledu">/);
   assert.match(dashboard, /\{user\.canManageReports && <label className="person-filter">/);
 });
+
+test("odeslání reportu: prázdný řádek se přeskočí a chybějící jméno klienta se hlásí česky", async () => {
+  const dashboard = await readFile(new URL("../components/DashboardApp.tsx", import.meta.url), "utf8");
+  assert.match(dashboard, /const filled = items\.filter\(\(item\) => item\.personName\.trim\(\)/);
+  assert.match(dashboard, /items: filled\.map\(/, "odesílají se jen vyplněné řádky");
+  assert.match(dashboard, /doplň jméno klienta/);
+  const validation = await readFile(new URL("../lib/validation.ts", import.meta.url), "utf8");
+  assert.match(validation, /min\(1, "Doplň jméno klienta\."\)/);
+  const route = await readFile(new URL("../app/api/reports/route.ts", import.meta.url), "utf8");
+  assert.match(route, /Položka \$\{index\}: \$\{message\}/);
+});
