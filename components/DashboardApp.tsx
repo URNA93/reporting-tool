@@ -392,8 +392,17 @@ export default function DashboardApp({
   async function submitReport() {
     setError("");
     setMessage("");
-    if (items.length === 0) {
-      setError("Přidej alespoň jednu položku do reportu.");
+    // Prázdné rozpracované řádky (nic nevyplněno) se při odeslání přeskočí,
+    // aby jedna zapomenutá položka neblokovala celý report.
+    const filled = items.filter((item) => item.personName.trim() || item.description.trim() || item.note.trim() || item.amount);
+    if (filled.length === 0) {
+      setError("Přidej alespoň jednu vyplněnou položku do reportu.");
+      return;
+    }
+    const nameless = filled.find((item) => !item.personName.trim());
+    if (nameless) {
+      if (nameless.type !== "fall") setActiveType(nameless.type);
+      setError(`${typeSingularLabels[nameless.type === "fall" ? "project" : nameless.type]}: doplň jméno klienta.`);
       return;
     }
     setSending(true);
@@ -404,7 +413,7 @@ export default function DashboardApp({
         periodStart: start,
         periodEnd: end,
         summary: "",
-        items: items.map((item) => ({
+        items: filled.map((item) => ({
           type: item.type,
           personName: item.personName,
           description: item.description,

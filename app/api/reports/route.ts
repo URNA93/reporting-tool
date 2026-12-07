@@ -11,7 +11,10 @@ export async function POST(request: Request) {
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = reportSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message ?? "Report není správně vyplněný." }, { status: 400 });
+    const issue = parsed.error.issues[0];
+    const index = issue?.path[0] === "items" && typeof issue.path[1] === "number" ? issue.path[1] + 1 : null;
+    const message = issue?.message && !/^(String|Number|Expected|Invalid)/.test(issue.message) ? issue.message : "Report není správně vyplněný.";
+    return Response.json({ error: index ? `Položka ${index}: ${message}` : message }, { status: 400 });
   }
 
   const supabase = await createSupabaseServerClient();
