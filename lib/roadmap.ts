@@ -28,7 +28,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     ],
   },
   {
-    id: "ok2", name: "OK Akademie II", note: "Výpisky 45",
+    id: "ok2", name: "OK Akademie II", note: "Výpisky A5",
     items: [
       { id: "ok2-zivot", label: "Život" },
       { id: "ok2-nezivot", label: "Neživot" },
