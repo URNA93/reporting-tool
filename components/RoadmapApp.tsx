@@ -87,7 +87,6 @@ export default function RoadmapApp({ initialTicks, initialBu, firstName }: { ini
                 <div><span>STUPEŇ {index + 1}</span><h3>{stage.name}</h3></div>
                 {stage.ratePerBu ? <em title="Sazba za BU odvozená z částek na osnově">{stage.ratePerBu} Kč / BU</em> : null}
               </div>
-              {stage.note ? <p className="roadmap-note"><small>rukou připsáno</small><span>{stage.note}</span></p> : null}
               <ul>
                 {stage.items.map((item) => (
                   <li key={item.id} className={item.emphasis ? "is-emphasis" : undefined}>

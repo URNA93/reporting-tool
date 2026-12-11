@@ -1,7 +1,7 @@
 // Obsah roadmapy nováčka (podle papírové osnovy). Id položek se ukládají k účtu,
 // proto je neměň; text a pořadí upravovat lze.
 export type RoadmapItem = { id: string; label: string; emphasis?: boolean };
-export type RoadmapStage = { id: string; name: string; ratePerBu?: number; note?: string; items: RoadmapItem[] };
+export type RoadmapStage = { id: string; name: string; ratePerBu?: number; items: RoadmapItem[] };
 export type RoadmapStep = { id: string; label: string; milestone?: boolean };
 
 export const ROADMAP_STAGES: RoadmapStage[] = [
@@ -17,7 +17,7 @@ export const ROADMAP_STAGES: RoadmapStage[] = [
     ],
   },
   {
-    id: "ok1", name: "OK Akademie I", note: "1,5× – rychlost",
+    id: "ok1", name: "OK Akademie I",
     items: [
       { id: "ok1-zivot", label: "Život" },
       { id: "ok1-corad", label: "Corad" },
