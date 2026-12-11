@@ -24,6 +24,7 @@ export default function AppHeader({ user }: { user: SessionUser }) {
         </Link>
         <nav aria-label="Hlavní navigace">
           <Link href="/">Přehled</Link>
+          {user.canManageReports && <Link href="/roadmap">Roadmapa</Link>}
           {user.role === "admin" && <Link href="/admin"><Settings /> Správa</Link>}
           <Button variant="ghost" onClick={logout}><LogOut /> Odhlásit</Button>
         </nav>

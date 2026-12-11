@@ -118,5 +118,54 @@ end $$;
 select pg_temp.expect('po přiřazení vidí tm2 i newbie', pg_temp.visible('tm2','reporting_projects'), 'fc2,newbie,tm2');
 select pg_temp.expect('am vidí i newbie přes tm2', pg_temp.visible('am','reporting_projects'), 'am,fc2,newbie,tm1,tm2,upraveno');
 
+-- Roadmapa nováčků: záznam bez účtu, viditelný pro zakladatele a jeho nadřízené; po registraci se spojí s účtem.
+create function pg_temp.nc_insert(p_who text, p_name text, p_email text) returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', pg_temp.uid(p_who)::text, true);
+  set local role authenticated;
+  begin
+    insert into public.reporting_newcomers(owner_id, name, email) values (pg_temp.uid(p_who), p_name, p_email);
+    reset role; return 'ok';
+  exception when others then reset role; return 'zamítnuto';
+  end;
+end $$;
+grant execute on function pg_temp.nc_insert(text, text, text) to public;
+create function pg_temp.nc_see(p_who text) returns text language plpgsql as $$
+declare res text;
+begin
+  perform set_config('request.jwt.claim.sub', pg_temp.uid(p_who)::text, true);
+  set local role authenticated;
+  select coalesce(string_agg(name, ',' order by name), '') into res from public.reporting_newcomers;
+  reset role; return res;
+end $$;
+grant execute on function pg_temp.nc_see(text) to public;
+create function pg_temp.nc_update(p_who text, p_name text) returns int language plpgsql as $$
+declare n int;
+begin
+  perform set_config('request.jwt.claim.sub', pg_temp.uid(p_who)::text, true);
+  set local role authenticated;
+  update public.reporting_newcomers set bu = 77 where name = p_name;
+  get diagnostics n = row_count;
+  reset role; return n;
+end $$;
+grant execute on function pg_temp.nc_update(text, text) to public;
+
+select pg_temp.expect('tm2 založí nováčka', pg_temp.nc_insert('tm2','Jan Novak',null), 'ok');
+select pg_temp.expect('běžný uživatel nezaloží', pg_temp.nc_insert('fc1','Petr Cizi',null), 'zamítnuto');
+select pg_temp.expect('tm1 založí svého nováčka', (select case when pg_temp.nc_insert('tm1','X','x@gfsgroup.cz')='ok' then 'ok' else 'zamítnuto' end), 'ok');
+select pg_temp.expect('tm2 nováčka vidí', pg_temp.nc_see('tm2'), 'Jan Novak');
+select pg_temp.expect('am nad tm2 ho vidí, tm1 jen svého', pg_temp.nc_see('am'), 'Jan Novak,X');
+select pg_temp.expect('tm1 cizího nevidí', pg_temp.nc_see('tm1'), 'X');
+select pg_temp.expect('fc1 nevidí nic', pg_temp.nc_see('fc1'), '');
+select pg_temp.expect('tm1 cizího nenaupraví', pg_temp.nc_update('tm1','Jan Novak')::text, '0');
+select pg_temp.expect('am nad tm2 upraví', pg_temp.nc_update('am','Jan Novak')::text, '1');
+-- registrace: účet s e-mailem nováčka se zařadí pod zakládajícího manažera
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000aa', 'jan@gfsgroup.cz');
+insert into public.reporting_profiles(id, email, name, position, role, status) values ('00000000-0000-0000-0000-0000000000aa','jan@gfsgroup.cz','Jan Novak','T','user','active');
+update public.reporting_newcomers set email = 'jan@gfsgroup.cz' where name = 'Jan Novak';
+select pg_temp.expect('po e-mailu je Jan pod tm2', (select manager_id::text from public.reporting_profiles where email='jan@gfsgroup.cz'), pg_temp.uid('tm2')::text);
+select pg_temp.expect('nováček je spojený s účtem', (select (claimed_user_id is not null)::text from public.reporting_newcomers where name='Jan Novak'), 'true');
+\echo OK: roadmapa nováčků
+
 rollback;
 \echo OK: pravidla viditelnosti podle stromu platí
