@@ -8,6 +8,7 @@ import { deleteReportSchema, reportSchema, updateReportSchema } from "@/lib/vali
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = reportSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = updateReportSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Souhrn reportu není správně vyplněný." }, { status: 400 });
@@ -65,6 +67,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = deleteReportSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Report nebyl správně vybrán." }, { status: 400 });

@@ -19,6 +19,7 @@ type ManagedUser = {
   status: "active" | "disabled";
   requires_password_setup: boolean;
   manager_id: string | null;
+  onboarding_only: boolean;
   currentPeriodReports: number;
 };
 type AdminStats = { currentPeriodReports: number; periodStart: string; periodEnd: string };
@@ -150,8 +151,17 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
       const teamResult = (await teamResponse.json().catch(() => ({}))) as { error?: string };
       if (!teamResponse.ok) { setSaving(false); await load(); return setError(teamResult.error || "Nadřízeného se nepodařilo uložit."); }
     }
+    if (original && original.onboarding_only !== form.onboarding_only) {
+      const onboardingResponse = await fetch("/api/admin/onboarding", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId: form.id, value: form.onboarding_only }),
+      });
+      const onboardingResult = (await onboardingResponse.json().catch(() => ({}))) as { error?: string };
+      if (!onboardingResponse.ok) { setSaving(false); await load(); return setError(onboardingResult.error || "Přístup nováčka se nepodařilo uložit."); }
+    }
     setSaving(false);
-    setForm(null); setMessage("Jméno, role, pozice, stav účtu a nadřízený byly uloženy."); await load();
+    setForm(null); setMessage("Jméno, role, pozice, stav účtu, nadřízený a přístup byly uloženy."); await load();
   }
 
   async function setTreeVisibility(enabled: boolean) {
@@ -275,6 +285,7 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
             <label>Pozice<Select value={form.position} onValueChange={(position) => setForm({ ...form, position: position as PositionCode })}><SelectTrigger><SelectValue>{form.position} · {POSITION_LABELS[form.position]}</SelectValue></SelectTrigger><SelectContent>{MANAGED_POSITION_CODES.map((code) => <SelectItem key={code} value={code}>{code} · {POSITION_LABELS[code]}</SelectItem>)}</SelectContent></Select></label>
             <label>Role<Select value={form.role} onValueChange={(role) => setForm({ ...form, role: role as ManagedUser["role"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{roleLabel(form.role)}</SelectValue></SelectTrigger><SelectContent><SelectItem value="user">Uživatel – jen vlastní reporting</SelectItem><SelectItem value="manager">Manažer – přehled a editace všech lidí</SelectItem><SelectItem value="admin">Správce – plná administrace</SelectItem></SelectContent></Select></label>
             {form.role !== "admin" && <label>Nadřízený<Select value={form.manager_id ?? "none"} onValueChange={(value) => setForm({ ...form, manager_id: value === "none" ? null : value })}><SelectTrigger><SelectValue>{userName(form.manager_id) ?? "Bez nadřízeného"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="none">Bez nadřízeného</SelectItem>{bossChoices(form).map((boss) => <SelectItem key={boss.id} value={boss.id}>{boss.name} · {boss.position}</SelectItem>)}</SelectContent></Select></label>}
+            {form.role === "user" && <label>Přístup<Select value={form.onboarding_only ? "roadmap" : "full"} onValueChange={(value) => setForm({ ...form, onboarding_only: value === "roadmap" })}><SelectTrigger><SelectValue>{form.onboarding_only ? "Jen roadmapa (nováček)" : "Celá aplikace"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="roadmap">Jen roadmapa (nováček)</SelectItem><SelectItem value="full">Celá aplikace</SelectItem></SelectContent></Select></label>}
             <label>Stav<Select value={form.status} onValueChange={(status) => setForm({ ...form, status: status as ManagedUser["status"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{form.status === "active" ? "Aktivní" : "Vypnutý"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="active">Aktivní</SelectItem><SelectItem value="disabled">Vypnutý</SelectItem></SelectContent></Select></label>
           </div>}
           <DialogFooter><Button variant="ghost" onClick={() => setForm(null)}>Zrušit</Button><Button onClick={save} disabled={saving}>{saving ? "Ukládám…" : "Uložit změny"}</Button></DialogFooter>

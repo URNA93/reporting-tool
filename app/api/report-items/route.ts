@@ -6,6 +6,7 @@ import { deleteReportItemSchema, updateReportItemSchema } from "@/lib/validation
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = updateReportItemSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Položka není správně vyplněná." }, { status: 400 });
@@ -83,6 +84,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   if (!hasValidOrigin(request)) return Response.json({ error: "Neplatný požadavek." }, { status: 403 });
   const parsed = deleteReportItemSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Položka nebyla správně vybrána." }, { status: 400 });

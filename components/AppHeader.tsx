@@ -18,12 +18,13 @@ export default function AppHeader({ user }: { user: SessionUser }) {
         <strong>{user.role === "admin" ? "SPRÁVCE" : user.role === "manager" ? "MANAŽER" : "UŽIVATEL"}</strong>
       </div>
       <header className="app-header">
-        <Link href="/" className="brand-link" aria-label="GFS Reporting – přehled">
+        <Link href={user.onboardingOnly ? "/roadmap" : "/"} className="brand-link" aria-label={user.onboardingOnly ? "GFS – roadmapa" : "GFS Reporting – přehled"}>
           <Image src="/gfs-visionary.png" width={242} height={36} alt="GFS Visionary" priority unoptimized />
-          <span>REPORTING</span>
+          <span>{user.onboardingOnly ? "ROADMAPA" : "REPORTING"}</span>
         </Link>
         <nav aria-label="Hlavní navigace">
-          <Link href="/">Přehled</Link>
+          {!user.onboardingOnly && <Link href="/">Přehled</Link>}
+          <Link href="/roadmap">Roadmapa</Link>
           {user.role === "admin" && <Link href="/admin"><Settings /> Správa</Link>}
           <Button variant="ghost" onClick={logout}><LogOut /> Odhlásit</Button>
         </nav>

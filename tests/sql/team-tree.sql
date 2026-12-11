@@ -120,3 +120,10 @@ select pg_temp.expect('am vidí i newbie přes tm2', pg_temp.visible('am','repor
 
 rollback;
 \echo OK: pravidla viditelnosti podle stromu platí
+
+-- Roadmapa nováčka: sloupec existuje, RPC jen pro správce, postup vidí jen majitel.
+do $$ begin
+  assert exists (select 1 from information_schema.columns where table_name='reporting_profiles' and column_name='onboarding_only'), 'chybí onboarding_only';
+  assert exists (select 1 from pg_policies where tablename='reporting_roadmap_progress'), 'chybí RLS roadmapy';
+  raise notice 'OK: roadmapa nováčka';
+end $$;

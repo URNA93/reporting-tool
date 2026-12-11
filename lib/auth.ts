@@ -22,6 +22,7 @@ export type SessionUser = {
   role: AccessRole;
   status: "active" | "disabled";
   requiresPasswordSetup: boolean;
+  onboardingOnly: boolean;
   canViewAll: boolean;
   canManageReports: boolean;
 };
@@ -57,7 +58,7 @@ export async function getSessionUser(options: { allowPasswordSetup?: boolean } =
 
   let { data: profile } = await supabase
     .from("reporting_profiles")
-    .select("id,email,name,position,role,status,legacy_migrated_at,requires_password_setup")
+    .select("id,email,name,position,role,status,legacy_migrated_at,requires_password_setup,onboarding_only")
     .eq("id", authUser.id)
     .maybeSingle();
 
@@ -86,6 +87,7 @@ export async function getSessionUser(options: { allowPasswordSetup?: boolean } =
     role,
     status: profile.status,
     requiresPasswordSetup: Boolean(profile.requires_password_setup),
+    onboardingOnly: Boolean(profile.onboarding_only) && role === "user",
     canViewAll: role === "manager" || role === "admin",
     canManageReports: role === "manager" || role === "admin",
   };

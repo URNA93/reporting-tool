@@ -1,3 +1,4 @@
+import { ROADMAP_BU_MAX, ROADMAP_ITEM_IDS } from "@/lib/roadmap";
 import { z } from "zod";
 import { MANAGED_POSITION_CODES, SELF_REGISTRATION_POSITION_CODES } from "@/lib/positions";
 
@@ -123,4 +124,11 @@ export const dashboardFilterSchema = z.object({
   processStage: z.enum(["project", "analysis", "consulting", "intro"]).optional(),
   carryover: z.enum(["yes", "no"]).optional(),
   alert: z.enum(["no_due", "overdue", "with_due"]).optional(),
+});
+
+export const onboardingOnlySchema = z.object({ userId: z.string().uuid(), value: z.boolean() });
+
+export const roadmapProgressSchema = z.object({
+  ticks: z.record(z.string(), z.literal(true)).refine((ticks) => Object.keys(ticks).every((id) => ROADMAP_ITEM_IDS.includes(id)), "Neznámá položka roadmapy."),
+  bu: z.number().int().min(0).max(ROADMAP_BU_MAX),
 });

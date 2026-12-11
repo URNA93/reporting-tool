@@ -12,6 +12,7 @@ const privateNoStoreHeaders = {
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Nepřihlášený uživatel." }, { status: 401 });
+  if (user.onboardingOnly) return Response.json({ error: "Tahle část appky se ti zatím neotevřela." }, { status: 403 });
   const url = new URL(request.url);
   const parsed = dashboardFilterSchema.safeParse({
     from: url.searchParams.get("from") || undefined,
