@@ -13,7 +13,7 @@ export async function GET() {
   const supabase = await createSupabaseServerClient();
   const { data: users, error } = await supabase
     .from("reporting_profiles")
-    .select("id,email,name,position,role,status,requires_password_setup,manager_id,created_at,updated_at")
+    .select("id,email,name,position,role,status,requires_password_setup,manager_id,onboarding_only,created_at,updated_at")
     .order("name");
   if (error) return Response.json({ error: "Uživatele se nepodařilo načíst." }, { status: 500 });
   const masterUserId = (users ?? []).find((user) => normalizeEmail(user.email) === MASTER_ADMIN_EMAIL)?.id;

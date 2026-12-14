@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROADMAP_BU_MAX, ROADMAP_ITEM_IDS } from "@/lib/roadmap";
 import { MANAGED_POSITION_CODES, SELF_REGISTRATION_POSITION_CODES } from "@/lib/positions";
 
 export const registerSchema = z.object({
@@ -112,6 +113,22 @@ export const deleteReportSchema = z.object({ reportId: z.string().uuid() });
 export const resetUserAccessSchema = z.object({ userId: z.string().uuid() });
 export const passwordResetRequestSchema = z.object({ email: z.string().email() });
 export const passwordUpdateSchema = z.object({ password: z.string().min(10).max(128) });
+
+const newcomerEmail = z.string().trim().toLowerCase().max(254).email("Doplň správný e-mail.");
+export const createNewcomerSchema = z.object({
+  ownerId: z.string().uuid().optional(),
+  name: z.string().trim().min(1, "Doplň jméno nováčka.").max(80),
+  email: z.preprocess((value) => (value === "" ? null : value), newcomerEmail.nullable().optional()),
+});
+export const updateNewcomerSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1, "Doplň jméno nováčka.").max(80).optional(),
+  email: z.preprocess((value) => (value === "" ? null : value), newcomerEmail.nullable().optional()),
+  ticks: z.record(z.string(), z.literal(true)).refine((ticks) => Object.keys(ticks).every((id) => ROADMAP_ITEM_IDS.includes(id)), "Neznámá položka roadmapy.").optional(),
+  bu: z.number().int().min(0).max(ROADMAP_BU_MAX).optional(),
+});
+export const deleteNewcomerSchema = z.object({ id: z.string().uuid() });
+export const onboardingOnlySchema = z.object({ userId: z.string().uuid(), value: z.boolean() });
 
 export const dashboardFilterSchema = z.object({
   scope: z.enum(["line", "all"]).optional(),

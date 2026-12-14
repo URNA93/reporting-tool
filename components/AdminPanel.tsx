@@ -19,6 +19,7 @@ type ManagedUser = {
   status: "active" | "disabled";
   requires_password_setup: boolean;
   manager_id: string | null;
+  onboarding_only: boolean;
   currentPeriodReports: number;
 };
 type AdminStats = { currentPeriodReports: number; periodStart: string; periodEnd: string };
@@ -271,6 +272,20 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
             <label>Jméno a příjmení<Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} autoComplete="name" /></label>
             <label>Pozice<Select value={form.position} onValueChange={(position) => setForm({ ...form, position: position as PositionCode })}><SelectTrigger><SelectValue>{form.position} · {POSITION_LABELS[form.position]}</SelectValue></SelectTrigger><SelectContent>{MANAGED_POSITION_CODES.map((code) => <SelectItem key={code} value={code}>{code} · {POSITION_LABELS[code]}</SelectItem>)}</SelectContent></Select></label>
             <label>Role<Select value={form.role} onValueChange={(role) => setForm({ ...form, role: role as ManagedUser["role"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{roleLabel(form.role)}</SelectValue></SelectTrigger><SelectContent><SelectItem value="user">Uživatel – jen vlastní reporting</SelectItem><SelectItem value="manager">Manažer – přehled a editace všech lidí</SelectItem><SelectItem value="admin">Správce – plná administrace</SelectItem></SelectContent></Select></label>
+            {form.role === "user" && <button type="button" disabled={saving} onClick={async () => {
+              setSaving(true); setError(""); setMessage("");
+              try {
+                const response = await fetch("/api/admin/onboarding", {
+                  method: "POST", headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ userId: form.id, value: !form.onboarding_only }),
+                });
+                const result = await response.json() as { error?: string };
+                if (!response.ok) return setError(result.error || "Přístup se nepodařilo změnit.");
+                setForm({ ...form, onboarding_only: !form.onboarding_only });
+                await load();
+              } catch { setError("Přístup se nepodařilo změnit."); }
+              finally { setSaving(false); }
+            }}>{form.onboarding_only ? "Povolit celý reporting" : "Omezit účet jen na roadmapu"}</button>}
             {<label>Nadřízený<Select value={form.manager_id ?? "none"} onValueChange={(value) => setForm({ ...form, manager_id: value === "none" ? null : value })}><SelectTrigger><SelectValue>{userName(form.manager_id) ?? "Bez nadřízeného"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="none">Bez nadřízeného</SelectItem>{bossChoices(form).map((boss) => <SelectItem key={boss.id} value={boss.id}>{boss.name} · {boss.position}</SelectItem>)}</SelectContent></Select></label>}
             <label>Stav<Select value={form.status} onValueChange={(status) => setForm({ ...form, status: status as ManagedUser["status"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{form.status === "active" ? "Aktivní" : "Vypnutý"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="active">Aktivní</SelectItem><SelectItem value="disabled">Vypnutý</SelectItem></SelectContent></Select></label>
           </div>}
