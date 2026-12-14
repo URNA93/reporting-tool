@@ -24,6 +24,7 @@ export type SessionUser = {
   requiresPasswordSetup: boolean;
   canViewAll: boolean;
   treeEnabled?: boolean;
+  onboardingOnly?: boolean;
   canManageReports: boolean;
 };
 
@@ -79,6 +80,7 @@ export async function getSessionUser(options: { allowPasswordSetup?: boolean } =
   }
 
   const role = profile.role as AccessRole;
+  const { data: onboardingOnly } = await supabase.rpc("reporting_onboarding_only");
   const { data: treeEnabled } = await supabase.rpc("reporting_tree_enabled");
   const position = profile.position as PositionCode;
   return {
@@ -90,6 +92,7 @@ export async function getSessionUser(options: { allowPasswordSetup?: boolean } =
     status: profile.status,
     requiresPasswordSetup: Boolean(profile.requires_password_setup),
     treeEnabled: treeEnabled === true,
+    onboardingOnly: onboardingOnly === true,
     canViewAll: role === "admin" || (treeEnabled === true
       ? POSITION_CODES.indexOf(position) >= POSITION_CODES.indexOf("TM")
       : role === "manager"),

@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (user.onboardingOnly) redirect("/roadmap");
   const reportingPeriods = reportingPeriodsAround().filter((period) => period.start >= FIRST_REPORTING_PERIOD_START);
   // Přehled se otevírá na aktuálním reportovacím období; "Celkový přehled" ukáže vše.
   const currentPeriod = reportingPeriods.find((period) => period.relation === "current");
