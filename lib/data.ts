@@ -8,6 +8,7 @@ type Filters = {
   periodStart?: string | null;
   periodEnd?: string | null;
   userId?: string | null;
+  scope?: "line" | "all";
   state?: "active" | "completed" | "cancelled" | null;
   phase?: "new" | "contact" | "analysis" | "offer" | "signature" | "processing" | null;
   processStage?: "project" | "analysis" | "consulting" | "intro" | null;
@@ -20,22 +21,29 @@ export async function getDashboardData(user: SessionUser, filters: Filters = {})
   const currentDate = todayInPrague();
   await supabase.rpc("reporting_sync_current_carryovers");
 
+  const lineIds = user.treeEnabled
+    ? new Set<string>(((await supabase.rpc("reporting_my_line_ids")).data ?? []) as string[])
+    : null;
+  if (lineIds) lineIds.add(user.id);
+  const ownLine = lineIds && (!user.canViewAll || filters.scope !== "all");
+  const canEditOwner = (id: string) => id === user.id || user.role === "admin"
+    || (user.canManageReports && (!lineIds || lineIds.has(id)));
+
   const { data: profileRows = [] } = await supabase
     .from("reporting_profiles")
     .select("id,name,email,position,role,status")
     .eq("status", "active")
     .order("name");
   const masterProfile = (profileRows ?? []).find((profile) => normalizeEmail(profile.email) === MASTER_ADMIN_EMAIL);
-  const profiles = (profileRows ?? []).filter((profile) => normalizeEmail(profile.email) !== MASTER_ADMIN_EMAIL);
+  const profiles = (profileRows ?? []).filter((profile) => normalizeEmail(profile.email) !== MASTER_ADMIN_EMAIL
+    && (!ownLine || lineIds.has(profile.id)));
   const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
   // RLS hides the master from ordinary users. Two missing IDs are not a master selection.
   const requestedUserId = masterProfile && masterProfile.id === filters.userId
     ? "00000000-0000-0000-0000-000000000000"
-    : user.canManageReports && filters.userId
-      ? filters.userId
-      : user.canManageReports
-        ? null
-        : user.id;
+    : user.treeEnabled || user.canManageReports
+      ? filters.userId ?? null
+      : user.id;
 
   let reportsQuery = supabase
     .from("reporting_reports")
@@ -60,6 +68,13 @@ export async function getDashboardData(user: SessionUser, filters: Filters = {})
     reportsQuery = reportsQuery.neq("user_id", masterProfile.id);
     projectsQuery = projectsQuery.neq("owner_id", masterProfile.id);
     appointmentsQuery = appointmentsQuery.neq("owner_id", masterProfile.id);
+  }
+
+  if (ownLine) {
+    const ids = [...lineIds];
+    reportsQuery = reportsQuery.in("user_id", ids);
+    projectsQuery = projectsQuery.in("owner_id", ids);
+    appointmentsQuery = appointmentsQuery.in("owner_id", ids);
   }
 
   if (requestedUserId) {
@@ -256,6 +271,7 @@ export async function getDashboardData(user: SessionUser, filters: Filters = {})
       canDelete: user.role === "admin" || report.user_id === user.id,
     })),
     upcoming,
+    assignmentPeople: profiles.filter((profile) => canEditOwner(profile.id)).map(({ id, name, email }) => ({ id, name, email })),
     people: profiles.map((profile) => ({ id: profile.id, name: profile.name, email: profile.email })),
     items: [
       ...projects.map((project) => ({
@@ -275,8 +291,8 @@ export async function getDashboardData(user: SessionUser, filters: Filters = {})
         owner: profileById.get(project.owner_id)?.name ?? "",
         ownerId: project.owner_id,
         isCarryover: project.is_carryover,
-        canEdit: user.canManageReports || project.owner_id === user.id,
-        canDelete: !project.is_carryover && (user.canManageReports || project.owner_id === user.id),
+        canEdit: canEditOwner(project.owner_id),
+        canDelete: !project.is_carryover && (canEditOwner(project.owner_id)),
       })),
       ...appointments.map((item) => ({
         id: item.id,
@@ -295,8 +311,8 @@ export async function getDashboardData(user: SessionUser, filters: Filters = {})
         owner: profileById.get(item.owner_id)?.name ?? "",
         ownerId: item.owner_id,
         isCarryover: false,
-        canEdit: user.canManageReports || item.owner_id === user.id,
-        canDelete: user.canManageReports || item.owner_id === user.id,
+        canEdit: canEditOwner(item.owner_id),
+        canDelete: canEditOwner(item.owner_id),
       })),
     ],
   };

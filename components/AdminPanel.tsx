@@ -18,6 +18,7 @@ type ManagedUser = {
   role: "admin" | "manager" | "user";
   status: "active" | "disabled";
   requires_password_setup: boolean;
+  manager_id: string | null;
   currentPeriodReports: number;
 };
 type AdminStats = { currentPeriodReports: number; periodStart: string; periodEnd: string };
@@ -45,26 +46,30 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
   const [resetting, setResetting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [sheetUrl, setSheetUrl] = useState<string | null>(null);
+  const [treeEnabled, setTreeEnabled] = useState(false);
+  const [treeConfirm, setTreeConfirm] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   async function load() {
     const response = await fetch("/api/admin/users");
-    const result = (await response.json().catch(() => ({}))) as { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats; error?: string };
+    const result = (await response.json().catch(() => ({}))) as { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats; treeEnabled?: boolean; error?: string };
     if (!response.ok) return setError(result.error || "Uživatele se nepodařilo načíst.");
     setUsers(result.users ?? []);
     setInvitations(result.invitations ?? []);
     if (result.stats) setStats(result.stats);
+    setTreeEnabled(result.treeEnabled === true);
   }
   useEffect(() => {
     let active = true;
     void fetch("/api/admin/users")
-      .then(async (response) => (await response.json()) as { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats })
-      .then((result: { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats }) => {
+      .then(async (response) => (await response.json()) as { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats; treeEnabled?: boolean })
+      .then((result: { users?: ManagedUser[]; invitations?: Invitation[]; stats?: AdminStats; treeEnabled?: boolean }) => {
         if (!active) return;
         setUsers(result.users ?? []);
         setInvitations(result.invitations ?? []);
         if (result.stats) setStats(result.stats);
+        setTreeEnabled(result.treeEnabled === true);
       });
     void fetch("/api/admin/sheet-url")
       .then(async (response) => (await response.json()) as { url?: string | null })
@@ -132,13 +137,40 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
     const response = await fetch("/api/admin/users", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId: form.id, name: form.name, position: form.position, role: form.role, status: form.status }),
+      body: JSON.stringify({ userId: form.id, name: form.name, position: form.position, role: form.role, status: form.status, managerId: form.manager_id }),
     });
     const result = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) { setSaving(false); return setError(result.error || "Změnu se nepodařilo uložit."); }
     setSaving(false);
-    if (!response.ok) return setError(result.error || "Změnu se nepodařilo uložit.");
-    setForm(null); setMessage("Jméno, role, pozice a stav účtu byly uloženy."); await load();
+    setForm(null); setMessage("Jméno, role, pozice, stav účtu a nadřízený byly uloženy."); await load();
   }
+
+  async function setTreeVisibility(enabled: boolean) {
+    setSaving(true); setError(""); setMessage("");
+    const response = await fetch("/api/admin/team/visibility", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    });
+    const result = (await response.json().catch(() => ({}))) as { error?: string };
+    setSaving(false); setTreeConfirm(false);
+    if (!response.ok) return setError(result.error || "Nastavení se nepodařilo uložit.");
+    setMessage(enabled ? "Viditelnost podle týmů je zapnutá." : "Viditelnost podle týmů je vypnutá, manažeři opět vidí všechny.");
+    await load();
+  }
+
+  const userName = (id: string | null) => users.find((user) => user.id === id)?.name ?? null;
+  const unassigned = users.filter((user) => user.status === "active" && user.role !== "admin" && !user.manager_id);
+  const bossChoices = (member: ManagedUser) => {
+    const excluded = new Set([member.id]);
+    for (let size = 0; size !== excluded.size;) {
+      size = excluded.size;
+      for (const candidate of users) {
+        if (candidate.manager_id && excluded.has(candidate.manager_id)) excluded.add(candidate.id);
+      }
+    }
+    return users.filter((candidate) => candidate.status === "active" && !excluded.has(candidate.id));
+  };
 
   async function resetAccess() {
     if (!resetTarget) return;
@@ -178,17 +210,26 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
           ? <a href={sheetUrl} target="_blank" rel="noreferrer"><span>Datová tabulka</span><strong>Otevřít <ExternalLink /></strong></a>
           : <article><span>Datová tabulka</span><strong>Nenastavena</strong></article>}
       </section>
+      <section className="panel team-panel">
+        <div className="panel-heading"><div><span>TÝMY</span><h2>Viditelnost podle týmů</h2></div><Button variant={treeEnabled ? "outline" : "default"} onClick={() => treeEnabled ? void setTreeVisibility(false) : setTreeConfirm(true)} disabled={saving}>{treeEnabled ? "Vypnout" : "Zapnout"}</Button></div>
+        <p className="team-note">{treeEnabled
+          ? "Zapnuto: každý vidí sebe a lidi pod sebou, správce vidí všechny."
+          : "Vypnuto: manažeři vidí všechny, jako dosud. Nadřízené můžeš nastavit předem v úpravě uživatele, zapni až budou lidé přiřazení."}
+          {unassigned.length > 0 && <> <strong>Bez nadřízeného: {unassigned.length}.</strong> {treeEnabled ? "Ti vidí jen sami sebe." : "Po zapnutí uvidí jen sami sebe a správce."}</>}
+        </p>
+      </section>
       <section className="panel">
         <div className="panel-heading"><div><span>ÚČTY A POZVÁNKY</span><h2>Uživatelé</h2></div><div className="panel-actions"><Button onClick={() => setInviteOpen(true)}><UserPlus /> Přidat člověka</Button><Button variant="outline" onClick={syncPending} disabled={syncing}><RefreshCw />{syncing ? "Zapisuji…" : "Synchronizovat tabulku"}</Button></div></div>
         <div className="admin-search"><Search /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hledat jméno, e-mail, pozici nebo roli…" /><span>{filtered.length + filteredInvitations.length} z {users.length + invitations.length}</span></div>
         <Table>
-          <TableHeader><TableRow><TableHead>Jméno</TableHead><TableHead>Pozice</TableHead><TableHead>Role</TableHead><TableHead>Stav</TableHead><TableHead>Reporty</TableHead><TableHead></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Jméno</TableHead><TableHead>Pozice</TableHead><TableHead>Role</TableHead><TableHead>Nadřízený</TableHead><TableHead>Stav</TableHead><TableHead>Reporty</TableHead><TableHead></TableHead></TableRow></TableHeader>
           <TableBody>
             {filteredInvitations.map((invitation) => (
               <TableRow key={`invitation-${invitation.id}`}>
                 <TableCell><strong>{invitation.name}</strong><small>{invitation.email}</small></TableCell>
                 <TableCell><strong>{invitation.position}</strong><small>{POSITION_LABELS[invitation.position]}</small></TableCell>
                 <TableCell>{roleLabel(invitation.role)}</TableCell>
+                <TableCell>—</TableCell>
                 <TableCell><span className="status-pill invited">Čeká na registraci</span></TableCell>
                 <TableCell>—</TableCell>
                 <TableCell><div className="row-actions"><Button variant="ghost" size="sm" onClick={() => copyInvitation(invitation)}><Copy /> Kopírovat odkaz</Button><Button variant="ghost" size="sm" onClick={() => setRevokeTarget(invitation)}><UserX /> Zrušit</Button></div></TableCell>
@@ -199,12 +240,13 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
               <TableCell><strong>{user.name}</strong><small>{user.email}</small></TableCell>
               <TableCell><strong>{user.position}</strong><small>{POSITION_LABELS[user.position]}</small></TableCell>
               <TableCell>{roleLabel(user.role)}</TableCell>
+              <TableCell>{userName(user.manager_id) ?? (user.role === "admin" ? "—" : <small className="unassigned-note">Bez nadřízeného</small>)}</TableCell>
               <TableCell><span className={`status-pill ${user.requires_password_setup ? "invited" : user.status}`}>{user.requires_password_setup ? "Čeká na heslo" : user.status === "active" ? "Aktivní" : "Vypnutý"}</span></TableCell>
               <TableCell>{user.currentPeriodReports}</TableCell>
               <TableCell><div className="row-actions"><Button variant="ghost" size="sm" onClick={() => setForm(user)}><Pencil /> Upravit</Button><Button variant="ghost" size="sm" onClick={() => setResetTarget(user)}><KeyRound /> Nové heslo</Button></div></TableCell>
               </TableRow>
             ))}
-            {filtered.length + filteredInvitations.length === 0 && <TableRow><TableCell colSpan={6}>Tomuto hledání neodpovídá žádný účet ani pozvánka.</TableCell></TableRow>}
+            {filtered.length + filteredInvitations.length === 0 && <TableRow><TableCell colSpan={7}>Tomuto hledání neodpovídá žádný účet ani pozvánka.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </section>
@@ -229,6 +271,7 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
             <label>Jméno a příjmení<Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} autoComplete="name" /></label>
             <label>Pozice<Select value={form.position} onValueChange={(position) => setForm({ ...form, position: position as PositionCode })}><SelectTrigger><SelectValue>{form.position} · {POSITION_LABELS[form.position]}</SelectValue></SelectTrigger><SelectContent>{MANAGED_POSITION_CODES.map((code) => <SelectItem key={code} value={code}>{code} · {POSITION_LABELS[code]}</SelectItem>)}</SelectContent></Select></label>
             <label>Role<Select value={form.role} onValueChange={(role) => setForm({ ...form, role: role as ManagedUser["role"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{roleLabel(form.role)}</SelectValue></SelectTrigger><SelectContent><SelectItem value="user">Uživatel – jen vlastní reporting</SelectItem><SelectItem value="manager">Manažer – přehled a editace všech lidí</SelectItem><SelectItem value="admin">Správce – plná administrace</SelectItem></SelectContent></Select></label>
+            {<label>Nadřízený<Select value={form.manager_id ?? "none"} onValueChange={(value) => setForm({ ...form, manager_id: value === "none" ? null : value })}><SelectTrigger><SelectValue>{userName(form.manager_id) ?? "Bez nadřízeného"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="none">Bez nadřízeného</SelectItem>{bossChoices(form).map((boss) => <SelectItem key={boss.id} value={boss.id}>{boss.name} · {boss.position}</SelectItem>)}</SelectContent></Select></label>}
             <label>Stav<Select value={form.status} onValueChange={(status) => setForm({ ...form, status: status as ManagedUser["status"] })} disabled={form.id === adminId}><SelectTrigger><SelectValue>{form.status === "active" ? "Aktivní" : "Vypnutý"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="active">Aktivní</SelectItem><SelectItem value="disabled">Vypnutý</SelectItem></SelectContent></Select></label>
           </div>}
           <DialogFooter><Button variant="ghost" onClick={() => setForm(null)}>Zrušit</Button><Button onClick={save} disabled={saving}>{saving ? "Ukládám…" : "Uložit změny"}</Button></DialogFooter>
@@ -237,6 +280,10 @@ export default function AdminPanel({ adminId }: { adminId: string }) {
 
       <AlertDialog open={Boolean(revokeTarget)} onOpenChange={(open) => !open && setRevokeTarget(null)}>
         <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Zrušit pozvánku?</AlertDialogTitle><AlertDialogDescription>Registrační odkaz pro {revokeTarget?.email} přestane fungovat. Později můžeš vytvořit nový.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={saving}>Ponechat</AlertDialogCancel><AlertDialogAction onClick={revokeInvitation} disabled={saving}>{saving ? "Ruším…" : "Zrušit pozvánku"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={treeConfirm} onOpenChange={setTreeConfirm}>
+        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Zapnout viditelnost podle týmů?</AlertDialogTitle><AlertDialogDescription>Manažeři přestanou vidět všechny a uvidí jen sebe a lidi pod sebou. {unassigned.length > 0 ? `${unassigned.length} lidí zatím nemá nadřízeného a uvidí jen sami sebe. ` : ""}Kdykoli to jde vypnout.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Zrušit</AlertDialogCancel><AlertDialogAction onClick={() => void setTreeVisibility(true)}>Zapnout</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={Boolean(resetTarget)} onOpenChange={(open) => !open && setResetTarget(null)}>

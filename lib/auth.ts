@@ -1,4 +1,4 @@
-import type { PositionCode } from "@/lib/positions";
+import { POSITION_CODES, type PositionCode } from "@/lib/positions";
 import { cookies } from "next/headers";
 import { migrateLegacyDataForUser } from "@/lib/legacy-migration";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,6 +23,7 @@ export type SessionUser = {
   status: "active" | "disabled";
   requiresPasswordSetup: boolean;
   canViewAll: boolean;
+  treeEnabled?: boolean;
   canManageReports: boolean;
 };
 
@@ -78,15 +79,20 @@ export async function getSessionUser(options: { allowPasswordSetup?: boolean } =
   }
 
   const role = profile.role as AccessRole;
+  const { data: treeEnabled } = await supabase.rpc("reporting_tree_enabled");
+  const position = profile.position as PositionCode;
   return {
     id: profile.id,
     email: profile.email,
     name: profile.name,
-    position: profile.position as PositionCode,
+    position,
     role,
     status: profile.status,
     requiresPasswordSetup: Boolean(profile.requires_password_setup),
-    canViewAll: role === "manager" || role === "admin",
+    treeEnabled: treeEnabled === true,
+    canViewAll: role === "admin" || (treeEnabled === true
+      ? POSITION_CODES.indexOf(position) >= POSITION_CODES.indexOf("TM")
+      : role === "manager"),
     canManageReports: role === "manager" || role === "admin",
   };
 }
