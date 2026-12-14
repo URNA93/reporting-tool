@@ -357,3 +357,9 @@ label [data-slot="select-trigger"] { width: 100%; }
   .admin-search { grid-template-columns: auto 1fr; padding-inline: 16px; }
   .admin-search > span { grid-column: 2; }
 }
+
+.team-panel { margin-bottom: 14px; }
+.team-panel .panel-heading { min-height: 58px; padding: 12px 24px; }
+.team-note { margin: 0; padding: 12px 24px 16px; color: var(--ink-soft); font-size: .9rem; }
+.team-note strong { color: var(--orange-deep); }
+.unassigned-note { color: var(--orange-deep); font-weight: 700; }

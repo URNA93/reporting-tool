@@ -112,6 +112,7 @@ type DashboardData = {
     dueTime: string | null;
     owner: string;
   }>;
+  assignmentPeople: Array<{ id: string; name: string; email: string }>;
   people: Array<{ id: string; name: string; email: string }>;
   items: Array<{
     id: string;
@@ -209,6 +210,7 @@ export default function DashboardApp({
   const [items, setItems] = useState<ReportItemDraft[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [scope, setScope] = useState<"line" | "all">("line");
   const [selectedUser, setSelectedUser] = useState("all");
   const [stateFilter, setStateFilter] = useState("all");
   const [processStageFilter, setProcessStageFilter] = useState("all");
@@ -309,6 +311,7 @@ export default function DashboardApp({
       from: string;
       to: string;
       selectedUser: string;
+      scope: "line" | "all";
       selectedPeriod: string;
       stateFilter: string;
       processStageFilter: string;
@@ -319,6 +322,7 @@ export default function DashboardApp({
       from,
       to,
       selectedUser,
+      scope,
       selectedPeriod,
       stateFilter,
       processStageFilter,
@@ -326,6 +330,7 @@ export default function DashboardApp({
       ...overrides,
     };
     const params = new URLSearchParams();
+    if (user.treeEnabled && user.canViewAll) params.set("scope", activeFilters.scope);
     if (filters && activeFilters.from) params.set("from", activeFilters.from);
     if (filters && activeFilters.to) params.set("to", activeFilters.to);
     if (filters && activeFilters.selectedUser !== "all") params.set("userId", activeFilters.selectedUser);
@@ -614,7 +619,18 @@ export default function DashboardApp({
           </label>
           <label>Od <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setItemsPage(1); }} /></label>
           <label>Do <Input type="date" value={to} onChange={(event) => { setTo(event.target.value); setItemsPage(1); }} /></label>
-          {user.canManageReports && <label className="person-filter">Reportér
+          {user.treeEnabled && user.canViewAll && <label>Rozsah
+            <Select value={scope} onValueChange={(value) => {
+              const next = value === "all" ? "all" : "line";
+              setScope(next);
+              setSelectedUser("all");
+              void refresh(true, { scope: next, selectedUser: "all" });
+            }}>
+              <SelectTrigger aria-label="Rozsah produkce"><SelectValue>{scope === "all" ? "Celá produkce" : "Moje linie"}</SelectValue></SelectTrigger>
+              <SelectContent><SelectItem value="line">Moje linie</SelectItem><SelectItem value="all">Celá produkce</SelectItem></SelectContent>
+            </Select>
+          </label>}
+          {(user.canManageReports || (user.treeEnabled && (user.canViewAll || data.people.length > 1))) && <label className="person-filter">Reportér
             <Combobox
               items={personIds}
               value={selectedUser}
@@ -863,7 +879,7 @@ export default function DashboardApp({
               <ReportItemCard
                 item={editDraft}
                 onChange={(patch) => setEditDraft({ ...editDraft, ...patch })}
-                ownerChoices={user.canManageReports ? data.people : undefined}
+                ownerChoices={user.canManageReports ? data.assignmentPeople : undefined}
               />
             </>
           )}
