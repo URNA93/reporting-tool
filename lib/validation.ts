@@ -57,7 +57,6 @@ function validateReportItem(value: z.infer<typeof reportItemBase>, context: z.Re
       if (value.description.length > 0) context.addIssue({ code: "custom", message: "Úvodní rozhovor nemá téma.", path: ["description"] });
       // Nový úvodní rozhovor je vždy domluvený; jak dopadl (hotovo / zrušeno) se zapisuje až při úpravě.
       if (!allowIntroOutcome && value.status !== "scheduled") context.addIssue({ code: "custom", message: "Úvodní rozhovor je vždy domluvený.", path: ["status"] });
-      if (!value.dueDate || !value.dueTime) context.addIssue({ code: "custom", message: "Vyplň datum i čas úvodního rozhovoru.", path: ["dueDate"] });
     }
 }
 
