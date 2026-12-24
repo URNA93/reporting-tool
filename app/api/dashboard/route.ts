@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     to: url.searchParams.get("to") || undefined,
     periodStart: url.searchParams.get("periodStart") || undefined,
     periodEnd: url.searchParams.get("periodEnd") || undefined,
+    scope: url.searchParams.get("scope") || undefined,
     userId: url.searchParams.get("userId") || undefined,
     state: url.searchParams.get("state") || undefined,
     phase: url.searchParams.get("phase") || undefined,

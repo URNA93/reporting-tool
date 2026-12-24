@@ -93,10 +93,10 @@ test("úvodní rozhovor: při úpravě jde zapsat, jak dopadl; nový je vždy do
   assert.match(dashboard, /\(!intro \|\| !onRemove\) && <label>\{intro \? "Jak dopadl" : "Stav"\}/);
 });
 
-test("filtry přehledu vidí každý, výběr reportéra jen manažer", async () => {
+test("filtry přehledu vidí každý, reportéra lze vybrat při týmovém nebo širším přístupu", async () => {
   const dashboard = await readFile(new URL("../components/DashboardApp.tsx", import.meta.url), "utf8");
   assert.match(dashboard, /<section className="filter-bar" aria-label="Filtry přehledu">/);
-  assert.match(dashboard, /\{user\.canManageReports && <label className="person-filter">/);
+  assert.match(dashboard, /data\.people\.length > 1.*<label className="person-filter">/);
 });
 
 test("odeslání reportu: prázdný řádek se přeskočí a chybějící jméno klienta se hlásí česky", async () => {

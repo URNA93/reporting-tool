@@ -22,7 +22,7 @@ on conflict (config_key) do nothing;
 insert into public.reporting_system_config(config_key, config_value)
 select 'company_domain', split_part(lower(email), '@', 2)
 from public.reporting_profiles
-where position(email, '@') > 1
+where strpos(email, '@') > 1
   and name <> 'Systémový správce'
 group by split_part(lower(email), '@', 2)
 order by count(*) desc

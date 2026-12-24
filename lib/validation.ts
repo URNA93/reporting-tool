@@ -70,12 +70,20 @@ export const reportSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
+  managerId: z.string().uuid().nullable().optional(),
   userId: z.string().uuid(),
   name: z.string().trim().min(2).max(80),
   position: z.enum(MANAGED_POSITION_CODES),
   role: z.enum(["user", "manager", "admin"]),
   status: z.enum(["active", "disabled"]),
 });
+
+export const assignManagerSchema = z.object({
+  userId: z.string().uuid(),
+  managerId: z.string().uuid().nullable(),
+});
+
+export const treeVisibilitySchema = z.object({ enabled: z.boolean() });
 
 export const moveProjectProcessStageSchema = z.object({
   itemId: z.string().uuid(),
@@ -105,6 +113,7 @@ export const passwordResetRequestSchema = z.object({ email: z.string().email() }
 export const passwordUpdateSchema = z.object({ password: z.string().min(10).max(128) });
 
 export const dashboardFilterSchema = z.object({
+  scope: z.enum(["line", "all"]).optional(),
   from: z.string().date().optional(),
   to: z.string().date().optional(),
   periodStart: z.string().date().optional(),
